@@ -989,7 +989,9 @@ function armarInforme(cids){
   // Aportación/retirada EXTERNA del año en curso (flujo de capital, nunca rentabilidad). Prioriza
   // el registro oficial del histórico anual (ap/re); si no lo hay, suma los flujos de movimientos.
   let _apY=Math.abs(_curA.ap||0), _reY=Math.abs(_curA.re||0);
-  if(!_apY && !_reY){ for(const m of st.movimientos){ if(!cids.includes(m.cartera))continue; const tp=(m.tipo||'').toLowerCase(); if((m.fecha||'').slice(0,4)!==String(_curYear))continue; const ef=m.efectivo_delta||0; if(tp.indexOf('aportaci')===0&&ef>0)_apY+=ef; else if((tp.indexOf('disposici')===0||tp.indexOf('retenci')===0)&&ef<0)_reY+=-ef; } }
+  // La aportación FUNDACIONAL (la que abre la cuenta ese año y equivale al capital inicial) no es un
+  // flujo del año: ya está en 'ini'. Solo se suman aportaciones/retiradas distintas del capital inicial.
+  if(!_apY && !_reY){ for(const m of st.movimientos){ if(!cids.includes(m.cartera))continue; const tp=(m.tipo||'').toLowerCase(); if((m.fecha||'').slice(0,4)!==String(_curYear))continue; const ef=m.efectivo_delta||0; if(tp.indexOf('aportaci')===0&&ef>0&&Math.abs(ef-_iniY)>1)_apY+=ef; else if((tp.indexOf('disposici')===0||tp.indexOf('retenci')===0)&&ef<0)_reY+=-ef; } }
   const _netFlowY=_apY-_reY;
   // Trayectoria de valor del año en curso (TWR). Cada mes toma su retorno oficial (rentmes/base) si
   // existe; si no, el retorno por VL. Los meses en vivo se anclan al patrimonio del MES ANTERIOR por
@@ -997,7 +999,7 @@ function armarInforme(cids){
   // posiciones el mes previo— se empalma con el valor oficial, descontando la aportación de ese mes:
   // así el capital aportado se trata como flujo de entrada y nunca se cuela como rentabilidad.
   const _fe=i=>'2026-'+String(i+1).padStart(2,'0')+'-31';
-  let _Vp=_iniY, _prevLive=null, _bridged=false;
+  let _Vp=_iniY, _prevLive=null, _bridged=false, _started=false;
   for(let i=0;i<12;i++){ const mm='2026-'+String(i+1).padStart(2,'0'); if(mm>_curM) break;
     const fe=_fe(i); let v=null;
     if(rm[mm]!=null && Math.abs(rm[mm])<=0.15){ v=rm[mm]; _Vp=_Vp*(1+v)+_flow(mm); _prevLive=null; }
@@ -1009,8 +1011,8 @@ function armarInforme(cids){
         else if(_Vp>1 && Vl>1 && !_bridged){ v=(Vl-_Vp-_apY)/_Vp; _prevLive=Vl; _bridged=true; _Vp=Vl; }
       }
     }
-    if(v==null || !isFinite(v) || Math.abs(v)>0.4) break;   // sin dato fiable: la cadena se detiene en el último mes bueno
-    M.push(v); MLAB.push(_MES[i]); }
+    if(v==null || !isFinite(v) || Math.abs(v)>0.4){ if(!_started) continue; break; }  // meses previos al alta se saltan; un hueco posterior detiene la cadena
+    _started=true; M.push(v); MLAB.push(_MES[i]); }
   const ops=cids.flatMap(c=>st.hist[c]?.operaciones||[]);
   const last=A[A.length-1]||{};
   // El informe se emite a la fecha de cierre. Rentabilidad y resultado del año en curso salen de la
