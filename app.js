@@ -984,29 +984,42 @@ function armarInforme(cids){
   const _hasVL=(ym)=>{for(const inst of _instCart){const mv=st.vl[inst]||{};for(const d in mv)if(d.slice(0,7)===ym)return true;}return false;};
   const _curM=cierreISO.slice(0,7);
   const _curYear=+cierreISO.slice(0,4);
-  const _iniY=(A.find(y=>y.a===_curYear)||{}).ini||0;
-  // Trayectoria de valor del año en curso (TWR). Cada mes toma su retorno oficial (rentmes/base)
-  // si existe; si no, el retorno por VL (_patAt) cuando ya hay posiciones. El mes de alta/migración
-  // queda capturado como el salto entre el valor oficial proyectado y el primer valor por VL, de
-  // modo que la cadena cierra en el patrimonio real a la fecha y no pierde ningún mes por el camino.
-  let _Vp=_iniY;
+  const _curA=A.find(y=>y.a===_curYear)||{};
+  const _iniY=_curA.ini||0;
+  // Aportación/retirada EXTERNA del año en curso (flujo de capital, nunca rentabilidad). Prioriza
+  // el registro oficial del histórico anual (ap/re); si no lo hay, suma los flujos de movimientos.
+  let _apY=Math.abs(_curA.ap||0), _reY=Math.abs(_curA.re||0);
+  if(!_apY && !_reY){ for(const m of st.movimientos){ if(!cids.includes(m.cartera))continue; const tp=(m.tipo||'').toLowerCase(); if((m.fecha||'').slice(0,4)!==String(_curYear))continue; const ef=m.efectivo_delta||0; if(tp.indexOf('aportaci')===0&&ef>0)_apY+=ef; else if((tp.indexOf('disposici')===0||tp.indexOf('retenci')===0)&&ef<0)_reY+=-ef; } }
+  const _netFlowY=_apY-_reY;
+  // Trayectoria de valor del año en curso (TWR). Cada mes toma su retorno oficial (rentmes/base) si
+  // existe; si no, el retorno por VL. Los meses en vivo se anclan al patrimonio del MES ANTERIOR por
+  // VL (misma escala), no al valor oficial proyectado. Solo el mes de alta —cuando aún no había
+  // posiciones el mes previo— se empalma con el valor oficial, descontando la aportación de ese mes:
+  // así el capital aportado se trata como flujo de entrada y nunca se cuela como rentabilidad.
+  const _fe=i=>'2026-'+String(i+1).padStart(2,'0')+'-31';
+  let _Vp=_iniY, _prevLive=null, _bridged=false;
   for(let i=0;i<12;i++){ const mm='2026-'+String(i+1).padStart(2,'0'); if(mm>_curM) break;
-    const fe='2026-'+String(i+1).padStart(2,'0')+'-31'; let v=null,Vc=null;
-    if(rm[mm]!=null && Math.abs(rm[mm])<=0.15){ v=rm[mm]; Vc=_Vp*(1+v)+_flow(mm); }
-    else if(i<base.length && base[i]!=null){ v=base[i]; Vc=_Vp*(1+v)+_flow(mm); }
-    else { const Vl=_patAt(fe); if(_Vp>1 && Vl>1){ const r=(Vl-_Vp-_flow(mm))/_Vp; if(Math.abs(r)<=0.6){ v=r; Vc=Vl; } } }
-    if(v!=null){ M.push(v); MLAB.push(_MES[i]); _Vp=Vc; } }
+    const fe=_fe(i); let v=null;
+    if(rm[mm]!=null && Math.abs(rm[mm])<=0.15){ v=rm[mm]; _Vp=_Vp*(1+v)+_flow(mm); _prevLive=null; }
+    else if(i<base.length && base[i]!=null){ v=base[i]; _Vp=_Vp*(1+v)+_flow(mm); _prevLive=null; }
+    else { const Vl=_patAt(fe);
+      if(_prevLive!=null && _prevLive>1 && Vl>1){ v=(Vl-_prevLive-_flow(mm))/_prevLive; _prevLive=Vl; }
+      else { const anchorPrev=i>0?_patAt(_fe(i-1)):0;
+        if(anchorPrev>1 && Vl>1){ v=(Vl-anchorPrev-_flow(mm))/anchorPrev; _prevLive=Vl; }
+        else if(_Vp>1 && Vl>1 && !_bridged){ v=(Vl-_Vp-_apY)/_Vp; _prevLive=Vl; _bridged=true; _Vp=Vl; }
+      }
+    }
+    if(v==null || !isFinite(v) || Math.abs(v)>0.4) break;   // sin dato fiable: la cadena se detiene en el último mes bueno
+    M.push(v); MLAB.push(_MES[i]); }
   const ops=cids.flatMap(c=>st.hist[c]?.operaciones||[]);
   const last=A[A.length-1]||{};
-  // El informe se emite a la fecha de cierre. La rentabilidad y el resultado del año en curso
-  // se toman de la serie mensual en vivo (misma fuente y método TWR que la curva de evolución),
-  // no del histórico anual pregrabado, que puede ir por detrás del último cierre cargado.
+  // El informe se emite a la fecha de cierre. Rentabilidad y resultado del año en curso salen de la
+  // misma serie/método que la curva; el resultado descuenta la aportación/retirada externa del año.
   if(last.a===_curYear && M.length){
-    const rentLive=M.reduce((a,v)=>a*(1+v),1)-1;
-    let flowY=0; for(const m of st.movimientos){ if(!cids.includes(m.cartera))continue; const tp=(m.tipo||'').toLowerCase(); if((tp.indexOf('aportaci')===0||tp.indexOf('disposici')===0||tp.indexOf('retenci')===0)&&(m.fecha||'').slice(0,4)===String(_curYear)) flowY+=(m.efectivo_delta||0); }
-    last.rent=rentLive;
-    last.res=patTotal-(last.ini||0)-flowY;
+    last.rent=M.reduce((a,v)=>a*(1+v),1)-1;
+    last.res=patTotal-(last.ini||0)-_netFlowY;
     last.fin=patTotal;
+    last.ap=_apY; last.re=_reY;
   }
   const desdeIni=A.reduce((a,y)=>a*(1+(y.rent||0)),1)-1;
   const apInicial=A.length?Math.abs(A[0].ini||0):0; const apPer=Math.abs(last.ap||0), rePer=Math.abs(last.re||0), apTot=apInicial+A.reduce((a,y)=>a+Math.abs(y.ap||0),0), reTot=A.reduce((a,y)=>a+Math.abs(y.re||0),0);
