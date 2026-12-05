@@ -982,13 +982,25 @@ function armarInforme(cids){
   const _flow=(ym)=>{let fl=0;for(const m of st.movimientos){if(!cids.includes(m.cartera))continue;const tp=(m.tipo||'').toLowerCase();if((tp.indexOf('aportaci')===0||tp.indexOf('disposici')===0||tp.indexOf('retenci')===0)&&(m.fecha||'').slice(0,7)===ym)fl+=(m.efectivo_delta||0);}return fl;};
   const _instCart=(()=>{const s=new Set();for(const m of st.movimientos){if(cids.includes(m.cartera)&&m.instrumento)s.add(m.instrumento);}return s;})();
   const _hasVL=(ym)=>{for(const inst of _instCart){const mv=st.vl[inst]||{};for(const d in mv)if(d.slice(0,7)===ym)return true;}return false;};
-  for(let i=0;i<12;i++){ const mm='2026-'+String(i+1).padStart(2,'0'); let v=null;
+  const _curM=cierreISO.slice(0,7);
+  for(let i=0;i<12;i++){ const mm='2026-'+String(i+1).padStart(2,'0'); if(mm>_curM) break; let v=null;
     if(rm[mm]!=null && Math.abs(rm[mm])<=0.15) v=rm[mm];
     else if(i<base.length && base[i]!=null) v=base[i];
     else if(_hasVL(mm)){ const fe='2026-'+String(i+1).padStart(2,'0')+'-31', fp='2026-'+String(i).padStart(2,'0')+'-31'; const p0=_patAt(fp), p1v=_patAt(fe); if(p0>1 && p1v>0){ const r=(p1v-p0-_flow(mm))/p0; if(Math.abs(r)<=0.5) v=r; } }
     if(v!=null){M.push(v);MLAB.push(_MES[i]);} }
   const ops=cids.flatMap(c=>st.hist[c]?.operaciones||[]);
   const last=A[A.length-1]||{};
+  // El informe se emite a la fecha de cierre. La rentabilidad y el resultado del año en curso
+  // se toman de la serie mensual en vivo (misma fuente y método TWR que la curva de evolución),
+  // no del histórico anual pregrabado, que puede ir por detrás del último cierre cargado.
+  const _curYear=+cierreISO.slice(0,4);
+  if(last.a===_curYear && M.length){
+    const rentLive=M.reduce((a,v)=>a*(1+v),1)-1;
+    let flowY=0; for(const m of st.movimientos){ if(!cids.includes(m.cartera))continue; const tp=(m.tipo||'').toLowerCase(); if((tp.indexOf('aportaci')===0||tp.indexOf('disposici')===0||tp.indexOf('retenci')===0)&&(m.fecha||'').slice(0,4)===String(_curYear)) flowY+=(m.efectivo_delta||0); }
+    last.rent=rentLive;
+    last.res=patTotal-(last.ini||0)-flowY;
+    last.fin=patTotal;
+  }
   const desdeIni=A.reduce((a,y)=>a*(1+(y.rent||0)),1)-1;
   const apInicial=A.length?Math.abs(A[0].ini||0):0; const apPer=Math.abs(last.ap||0), rePer=Math.abs(last.re||0), apTot=apInicial+A.reduce((a,y)=>a+Math.abs(y.ap||0),0), reTot=A.reduce((a,y)=>a+Math.abs(y.re||0),0);
   const ultMes=M.length?M[M.length-1]:null;
