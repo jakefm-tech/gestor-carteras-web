@@ -1016,10 +1016,13 @@ function armarInforme(cids){
   // El informe se emite a la fecha de cierre. Rentabilidad y resultado del año en curso salen de la
   // misma serie/método que la curva; el resultado descuenta la aportación/retirada externa del año.
   if(last.a===_curYear && M.length){
-    last.rent=M.reduce((a,v)=>a*(1+v),1)-1;
     last.res=patTotal-(last.ini||0)-_netFlowY;
     last.fin=patTotal;
     last.ap=_apY; last.re=_reY;
+    // Sin flujos externos, la rentabilidad del año ES el resultado sobre el capital inicial: coincide
+    // con el TWR y liga de forma exacta con el resultado y el patrimonio (no puede volver a discrepar).
+    // Con aportaciones/retiradas, se usa el TWR encadenado de la serie mensual.
+    last.rent=(Math.abs(_netFlowY)<1 && (last.ini||0)>1) ? last.res/last.ini : (M.reduce((a,v)=>a*(1+v),1)-1);
   }
   const desdeIni=A.reduce((a,y)=>a*(1+(y.rent||0)),1)-1;
   const apInicial=A.length?Math.abs(A[0].ini||0):0; const apPer=Math.abs(last.ap||0), rePer=Math.abs(last.re||0), apTot=apInicial+A.reduce((a,y)=>a+Math.abs(y.ap||0),0), reTot=A.reduce((a,y)=>a+Math.abs(y.re||0),0);
