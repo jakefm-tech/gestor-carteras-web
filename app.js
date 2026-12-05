@@ -142,70 +142,55 @@ function renderPanel(){
   const total=filas.reduce((a,f)=>a+f.pat,0)||1;
   const distinct=assetN + new Set(svc.map(c=>c.nombre)).size;
   const relaciones=assetN + svc.length;
-  const nom2=c=>c.nombre;
-  const listaWl=wl.slice().sort((a,b)=>b.patrimonio-a.patrimonio).map(c=>`<div class="r2"><span>${c.nombre}</span><b>${eur(c.patrimonio)}</b></div>`).join('');
-  const listaGs=gs.map(c=>`<div class="r2"><span>${c.nombre}</span><b>${eur(c.patrimonio)}</b></div>`).join('');
-  const medio=f=>f.cli?eur(f.pat/f.cli):'—';
-  $('view').innerHTML=`<h1>Panel general</h1>
-    <div class="card">
-      <div class="hero">
-        <div>
-          <div class="aum">
-            <div class="k">Patrimonio total bajo seguimiento (AUM)</div>
-            <div class="v">${eur(total)}</div>
-            <div class="d">${((dineroNuevoAnio+retiradasAnio)>=0?'+':'')+eur(dineroNuevoAnio+retiradasAnio)} en el año · ${((dineroNuevoMes+retiradasMes)>=0?'+':'')+eur(dineroNuevoMes+retiradasMes)} en el mes</div>
-            <div class="x">${distinct} clientes distintos · ${relaciones} relaciones de servicio</div>
-          </div>
-          <div class="pills">
-            <div class="pill"><div class="n"><i style="background:#8E7577"></i>Asset</div><div class="v">${eur(assetPat)}</div><div class="w">${pct(assetPat/total)} · ${assetN} cli.</div></div>
-            <div class="pill"><div class="n"><i style="background:#E5D0D2"></i>Wealth</div><div class="v">${eur(sum(wl))}</div><div class="w">${pct(sum(wl)/total)} · ${wl.length} cli.</div></div>
-            <div class="pill"><div class="n"><i style="background:#575755"></i>Gestión</div><div class="v">${eur(sum(gs))}</div><div class="w">${pct(sum(gs)/total)} · ${gs.length} cli.</div></div>
-          </div>
-        </div>
-        <div class="hero-donut">${donutSVG(filas.filter(f=>f.pat>0).map(f=>({n:f.n.split(' ')[0],v:f.pat})))}</div>
-      </div></div>
-    <div class="card"><h2>Flujos de clientes</h2>
-      <div class="flow">
-        <div class="flowcol mes"><div class="hd"><span>ESTE MES</span><span class="t">${mesActualNom}</span></div>
-          <div class="frow"><span class="lab">▲ Dinero nuevo</span><span class="val pos">${dineroNuevoMes?'+'+eur(dineroNuevoMes):'—'}</span></div>
-          <div class="frow"><span class="lab">▼ Retiradas</span><span class="val neg">${retiradasMes?eur(retiradasMes):'—'}</span></div>
-          <div class="frow net"><span class="lab">Flujo neto</span><span class="val">${(dineroNuevoMes+retiradasMes)?(((dineroNuevoMes+retiradasMes)>0?'+':'')+eur(dineroNuevoMes+retiradasMes)):'—'}</span></div>
-        </div>
-        <div class="flowcol anio"><div class="hd"><span>AÑO 2026</span><span class="t">acumulado</span></div>
-          <div class="frow"><span class="lab">▲ Dinero nuevo</span><span class="val pos">${dineroNuevoAnio?'+'+eur(dineroNuevoAnio):'—'}</span></div>
-          <div class="frow"><span class="lab">▼ Retiradas</span><span class="val neg">${retiradasAnio?eur(retiradasAnio):'—'}</span></div>
-          <div class="frow net"><span class="lab">Flujo neto</span><span class="val">${(dineroNuevoAnio+retiradasAnio)?(((dineroNuevoAnio+retiradasAnio)>0?'+':'')+eur(dineroNuevoAnio+retiradasAnio)):'—'}</span></div>
-        </div>
-      </div>
-      <p class="muted" style="margin-top:10px;font-size:11.5px">Cada aportación y retirada se clasifica por su fecha: el bloque <b>mes</b> recoge lo fechado en el mes en curso (${mesActualNom}); el bloque <b>año</b>, todo 2026. Asset se calcula en vivo desde la app.</p></div>
-    <div class="card"><h2>Captaciones y salidas · mes a mes</h2>
-      <p class="muted" style="margin-top:-6px;margin-bottom:8px">Dinero nuevo (verde) y retiradas (rojo) de cada mes de 2026. Faltan cierres por cargar; se completará al subir los movimientos mensuales.</p>
-      ${flujoBarSVG(flujoMes)}</div>
-    <div class="card"><h2>Patrimonio por servicio</h2>
-      <div style="overflow-x:auto"><table><thead><tr><th>Servicio</th><th class="num">Patrimonio</th><th class="num">Peso</th><th class="num">Clientes</th><th class="num">Rent. 2026</th><th class="num">Var. mes</th><th class="num">Medio/cliente</th><th class="num">A fecha</th></tr></thead>
-        <tbody>${filas.map(f=>`<tr><td>${f.n}</td><td class="num">${eur(f.pat)}</td><td class="num">${pct(f.pat/total)}</td><td class="num">${f.cli}</td><td class="num">${f.rent!=null?pct(f.rent):'—'}</td><td class="num">${f.varm!=null?pct(f.varm):'—'}</td><td class="num">${medio(f)}</td><td class="num" style="font-size:11px;color:var(--gris)">${f.fecha}</td></tr>`).join('')}
-        <tr class="tot"><td>Total</td><td class="num">${eur(total)}</td><td class="num">100,0 %</td><td class="num">${relaciones}</td><td></td><td></td><td></td><td></td></tr></tbody></table></div></div>
-    <div class="card"><h2>Patrimonio por fondo / SICAV</h2>
-      <p class="muted" style="margin-top:-6px;margin-bottom:8px">Importe en cada IIC por servicio. Asset desde las carteras; Wealth y Gestión de Carteras desde el detalle por fondo (se rellena al cargar el cierre).</p>
-      <div style="overflow-x:auto"><table><thead><tr><th>Fondo / SICAV</th><th class="num">Asset</th><th class="num">Wealth</th><th class="num">Gestión Carteras</th><th class="num">Total</th></tr></thead>
-        <tbody>${fondosArr.map(x=>`<tr><td>${x.n}</td><td class="num">${x.asset?eur(x.asset):'—'}</td><td class="num">${x.wealth?eur(x.wealth):'—'}</td><td class="num">${x.gdc?eur(x.gdc):'—'}</td><td class="num"><b>${eur(x.total)}</b></td></tr>`).join('')}
-        <tr class="tot"><td>Total</td><td class="num">${eur(sumF('asset'))}</td><td class="num">${eur(sumF('wealth'))}</td><td class="num">${eur(sumF('gdc'))}</td><td class="num"><b>${eur(sumF('total'))}</b></td></tr></tbody></table></div></div>
-    <div class="card"><h2>Evolución mensual · Wealth</h2>
-      <p class="muted" style="margin-top:-6px;margin-bottom:8px">Patrimonio de los 7 clientes Wealth con seguimiento mensual (Luis se incorpora en el total actual).</p>
-      ${sparkEUR(series.wealth)}</div>
-    <div class="card"><h2>Quién tiene qué</h2>
-      <div class="cols2">
-        <div><h3 style="font-size:13px;color:var(--salmon-osc);margin:4px 0 8px">Wealth (${wl.length})</h3><div class="card2">${listaWl||'<span class="muted">—</span>'}</div></div>
-        <div><h3 style="font-size:13px;color:var(--salmon-osc);margin:4px 0 8px">Gestión de Carteras (${gs.length})</h3><div class="card2">${listaGs||'<span class="muted">—</span>'}</div>
-          <h3 style="font-size:13px;color:var(--salmon-osc);margin:14px 0 8px">Asset (${assetN})</h3><p class="muted" style="font-size:11.5px">Los ${assetN} clientes de comercialización; detalle en la pestaña Clientes. Enric Coll figura aquí (es Wealth, pero se mantiene en Asset para su informe; no se duplica).</p></div>
-      </div></div>
-    <div class="card"><h2>Ratios</h2>
-      <div class="kpis3">
-        <div class="mini"><div class="k">Rent. 2026 Asset</div><div class="v">${assetRent!=null?pct(assetRent):'—'}</div></div>
-        <div class="mini"><div class="k">Volatilidad anual Asset</div><div class="v">${volA!=null?pct(volA):'—'}</div></div>
-        <div class="mini"><div class="k">Caída máxima Asset</div><div class="v">${ddA!=null?pct(ddA):'—'}</div></div>
-      </div>
-      <p class="muted" style="margin-top:10px;font-size:11.5px">Volatilidad y caída máxima calculadas sobre el histórico anual del conjunto Asset. Para Wealth y Gestión se mostrarán en cuanto haya varios cierres mensuales en la serie.</p></div>`;
+  const EURk=n=>Math.abs(n)>=1e6?(n/1e6).toLocaleString('es',{maximumFractionDigits:2})+' M€':(n/1e3).toLocaleString('es',{maximumFractionDigits:0})+' k€';
+  const Dcol=['2026-01-31','2026-02-28','2026-03-31','2026-04-30','2026-05-31','2026-06-30','2026-07-31','2026-08-31','2026-09-30','2026-10-30'];
+  const aggF={};
+  for(const [k,t] of Object.entries(st.posiciones)){const [cc,ii]=k.split('|');if(Math.abs(t)<1e-6)continue;if(EXCL_ASSET.has(cc)||esExterna(st,cc))continue;const nn=st.instrumentos[ii]&&st.instrumentos[ii].nombre;if(!nn)continue;const m=st.vl[ii]||{},ks=Object.keys(m).sort(),vl=ks.length?m[ks[ks.length-1]]:0,val=t*vl/fxOf(st,ii);const a=aggF[nn]||(aggF[nn]={id:ii,v:0,cli:{}});a.v+=val;const who=titularesDe(st,cc).map(p=>nom(st.personas[p])).join(' + ')||'(sin titular)';a.cli[who]=(a.cli[who]||0)+val;}
+  const fondos2=Object.entries(aggF).map(([n,a])=>({n,serie:Dcol.map(f=>{const x=(st.vl[a.id]||{})[f];return x==null?null:x;}),v:a.v,clientes:Object.entries(a.cli).map(([cn,cv])=>({n:cn,v:cv})).sort((x,y)=>y.v-x.v)})).filter(x=>x.v>1).sort((a,b)=>b.v-a.v);
+  const rentF=f=>{const v=f.serie.filter(x=>x!=null);return v.length>=2?v[v.length-1]/v[0]-1:null;};
+  const wlv=wl.filter(c=>c.var!=null);const mejores=[...wlv].sort((a,b)=>b.var-a.var).slice(0,3),peores=[...wlv].sort((a,b)=>a.var-b.var).slice(0,3);
+  const Mk=['2026-01','2026-02','2026-03','2026-04','2026-05','2026-06','2026-07','2026-08','2026-09','2026-10'],MN=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct'];
+  const fl=Mk.map(m=>flujoMes[m]||{cap:0,sal:0}),maxFl=Math.max(1,...fl.map(f=>Math.max(f.cap,-f.sal)));
+  const svcCards=[{k:'asset',nombre:'Asset',sub:'Comercialización',pat:assetPat,cli:assetN,varm:null,color:'#8E7577',lst:null},{k:'wealth',nombre:'Wealth',sub:'Asesoramiento',pat:sum(wl),cli:wl.length,varm:varServ(wl),color:'#B79A9C',lst:wl.slice().sort((a,b)=>b.patrimonio-a.patrimonio)},{k:'gdc',nombre:'Gestión de Carteras',sub:'Gestión discrecional',pat:sum(gs),cli:gs.length,varm:varServ(gs),color:'#575755',lst:gs.slice().sort((a,b)=>b.patrimonio-a.patrimonio)}];
+  const maxCP=Math.max(1,...wl.map(c=>c.patrimonio||0));
+  const spark=serie=>{const v=serie.filter(x=>x!=null);if(v.length<2)return '';const lo=Math.min(...v),hi=Math.max(...v),up=v[v.length-1]>=v[0],n=serie.length;const pts=serie.map((x,i)=>x==null?null:`${(i/(n-1)*100).toFixed(1)},${(26-((x-lo)/((hi-lo)||1))*24).toFixed(1)}`).filter(Boolean).join(' ');return `<svg class="pnl-spark" viewBox="0 0 100 28" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="${up?'#3F7A5B':'#A2453B'}" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`;};
+  const dsegs=svcCards,dtot=dsegs.reduce((a,s)=>a+s.pat,0)||1,R=74,CC=2*Math.PI*R;let doff=0,dg='',mids=[];
+  dsegs.forEach((s,i)=>{const len=s.pat/dtot*CC,mid=(doff+len/2)/CC*360-90;mids.push(mid);dg+=`<g data-di="${i}"><circle cx="90" cy="90" r="${R}" fill="none" stroke="${s.color}" stroke-width="20" stroke-dasharray="0 ${CC}" stroke-dashoffset="${-doff}" transform="rotate(-90 90 90)"/></g>`;doff+=len;});
+  const AUMd=((dineroNuevoAnio+retiradasAnio)>=0?'+':'')+eur(dineroNuevoAnio+retiradasAnio)+' en el año · '+(((dineroNuevoMes+retiradasMes)>=0?'+':'')+eur(dineroNuevoMes+retiradasMes))+' en '+(mesActualNom.split(' ')[0]);
+  $('view').innerHTML=`<div class="pnl">
+    <div class="pnl-sec"><h1 style="margin:0">Panel general</h1><span class="pnl-pill">cierre ${_cierre.slice(8,10)}/${_cierre.slice(5,7)}/${_cierre.slice(0,4)}</span></div>
+    <div class="pnl-hero"><div class="pnl-aurora"></div><div class="pnl-hg">
+      <div><div class="pnl-eye">Patrimonio total bajo seguimiento · AUM</div>
+        <div class="pnl-aum" data-count="${Math.round(total)}" data-eur>0 €</div>
+        <div class="pnl-dd">${AUMd}</div>
+        <div class="pnl-chips"><span class="pnl-chip"><i style="background:#8E7577"></i><b data-count="${distinct}">0</b> clientes distintos</span><span class="pnl-chip"><i style="background:#E5D0D2"></i><b data-count="${relaciones}">0</b> relaciones</span><span class="pnl-chip"><i style="background:#575755"></i><b data-count="${fondos2.length}">0</b> fondos</span></div>
+        <div class="pnl-ratios"><div><span>Rent. 2026 Asset</span><b>${assetRent!=null?pct(assetRent):'—'}</b></div><div><span>Volatilidad</span><b>${volA!=null?pct(volA):'—'}</b></div><div><span>Caída máx.</span><b>${ddA!=null?pct(ddA):'—'}</b></div></div></div>
+      <div class="pnl-donutwrap"><div class="pnl-donut"><svg viewBox="0 0 180 180" width="196" height="196">${dg}</svg><div class="pnl-ctr"><div class="l">AUM</div><div class="n">${EURk(dtot)}</div></div></div>
+        <div class="pnl-leg">${dsegs.map((s,i)=>`<div class="it" data-di="${i}"><i style="background:${s.color}"></i><span>${s.nombre}</span><b>${pct(s.pat/dtot)}</b></div>`).join('')}</div></div>
+    </div></div>
+    <div class="pnl-g3">${svcCards.map(s=>{const vt=s.varm!=null?`<span class="${s.varm>=0?'pos':'neg'}">${pct(s.varm)}</span> mes`:'<span class="muted">en vivo</span>';const rows=s.lst?s.lst.map(c=>`<div class="pnl-r2"><b class="cn">${c.nombre}</b><span class="pb"><i data-w="${(c.patrimonio/maxCP*100).toFixed(1)}"></i></span><b class="vp">${EURk(c.patrimonio)}</b><span class="vp" style="color:${c.var>=0?'var(--ok)':'var(--error)'}">${c.var!=null?pct(c.var):''}</span></div>`).join(''):'<div class="muted" style="font-size:11.5px;padding-top:4px">26 carteras de comercialización · detalle en Clientes</div>';return `<div class="pnl-svc"><span class="pnl-barv" style="background:${s.color}"></span><div class="nm">${s.nombre}</div><div class="sub">${s.sub.toUpperCase()}</div><div class="pat" data-count="${Math.round(s.pat)}" data-eur>0 €</div><div class="meta"><span><b>${s.cli}</b> cliente${s.cli===1?'':'s'}</span><span>${vt}</span></div><div class="cue"><span class="arw">▾</span> ver clientes</div><div class="exp">${rows}</div></div>`;}).join('')}</div>
+    <div class="pnl-gb">
+      <div class="pnl-card"><h3>Captaciones y salidas <span>mes a mes · 2026</span></h3><div class="pnl-flow">${fl.map((f,i)=>`<div class="fm"><div class="tip">${MN[i]}: +${eur(f.cap)} / ${eur(f.sal)}</div><div class="half u"><div class="b up" data-h="${(f.cap/maxFl*72).toFixed(1)}"></div></div><div class="half d"><div class="b dn" data-h="${(-f.sal/maxFl*72).toFixed(1)}"></div></div><div class="lb">${MN[i]}</div></div>`).join('')}<div class="zero"></div></div></div>
+      <div class="pnl-card"><h3>Pulso del mes <span>Wealth · var. octubre</span></h3><div class="pnl-mov"><div><h4>▲ Mejores</h4>${mejores.map(c=>`<div class="mr"><span>${c.nombre}</span><b class="pos">${pct(c.var)}</b></div>`).join('')||'<div class="muted">—</div>'}</div><div><h4>▼ Peores</h4>${peores.map(c=>`<div class="mr"><span>${c.nombre}</span><b class="${c.var>=0?'pos':'neg'}">${pct(c.var)}</b></div>`).join('')||'<div class="muted">—</div>'}</div></div></div>
+    </div>
+    <div class="pnl-card" style="margin-top:14px"><h3>Distribución por fondo <span class="rt"><span class="pnl-seg on" data-sort="v">Importe</span><span class="pnl-seg" data-sort="r">Rentab. 2026</span></span></h3><div class="pnl-fondos" id="pnlFondos"></div></div>
+    <div class="pnl-card" style="margin-top:14px"><h3>Evolución mensual · Wealth <span>7 clientes con seguimiento</span></h3>${sparkEUR(series.wealth)}</div>
+  </div>`;
+  const V=$('view');
+  function drawF(sort){let arr=[...fondos2];if(sort==='r')arr.sort((a,b)=>(rentF(b)!=null?rentF(b):-9)-(rentF(a)!=null?rentF(a):-9));else arr.sort((a,b)=>b.v-a.v);
+    V.querySelector('#pnlFondos').innerHTML=arr.map(f=>{const r=rentF(f);return `<div class="pnl-fondo"><div class="fr"><span class="fn"><span class="tw">▶</span>${f.n}</span>${spark(f.serie)}<span class="fv">${EURk(f.v)}</span><span class="fr-r" style="color:${r==null?'var(--gris)':r>=0?'var(--ok)':'var(--error)'}">${r==null?'—':pct(r)}</span></div><div class="fcl">${f.clientes.map(c=>`<div class="cl"><span>${c.n}</span><b>${EURk(c.v)}</b></div>`).join('')}</div></div>`;}).join('');
+    V.querySelectorAll('.pnl-fondo .fr').forEach(fr=>fr.onclick=()=>fr.parentElement.classList.toggle('open'));}
+  drawF('v');
+  V.querySelectorAll('.pnl-seg').forEach(s=>s.onclick=()=>{V.querySelectorAll('.pnl-seg').forEach(x=>x.classList.remove('on'));s.classList.add('on');drawF(s.dataset.sort);});
+  V.querySelectorAll('.pnl-svc').forEach(el=>el.onclick=()=>{el.classList.toggle('open');if(el.classList.contains('open'))el.querySelectorAll('.pb i').forEach(b=>b.style.width=b.dataset.w+'%');});
+  const dgs=[...V.querySelectorAll('.pnl-donut g')];
+  function dhi(i){dgs.forEach((g,j)=>{const c=g.querySelector('circle');if(j===i){const a=mids[j]*Math.PI/180;g.style.transform=`translate(${Math.cos(a)*6}px,${Math.sin(a)*6}px)`;c.setAttribute('stroke-width',26);}else{g.style.transform='';c.setAttribute('stroke-width',i==null?20:15);}});const ct=V.querySelector('.pnl-ctr');ct.querySelector('.l').textContent=i==null?'AUM':dsegs[i].nombre;ct.querySelector('.n').textContent=EURk(i==null?dtot:dsegs[i].pat);}
+  dgs.forEach(g=>{g.onmouseenter=()=>dhi(+g.dataset.di);g.onmouseleave=()=>dhi(null);});
+  V.querySelectorAll('.pnl-leg .it').forEach(it=>{it.onmouseenter=()=>dhi(+it.dataset.di);it.onmouseleave=()=>dhi(null);});
+  function cup(el){const t=+el.dataset.count,E=el.hasAttribute('data-eur');let s=null;function f(ts){if(!s)s=ts;const p=Math.min(1,(ts-s)/1000),e=1-Math.pow(1-p,3),v=Math.round(t*e);el.textContent=E?eur(v):v.toLocaleString('es');if(p<1)requestAnimationFrame(f);}requestAnimationFrame(f);}
+  V.querySelectorAll('[data-count]').forEach((el,i)=>setTimeout(()=>cup(el),60+i*45));
+  setTimeout(()=>{dgs.forEach((g,i)=>{const len=dsegs[i].pat/dtot*CC,c=g.querySelector('circle');c.style.transition='stroke-dasharray 1s cubic-bezier(.2,.7,.3,1)';c.setAttribute('stroke-dasharray',`${len} ${CC-len}`);});V.querySelectorAll('.pnl-flow .b').forEach(b=>b.style.height=b.dataset.h+'px');},200);
+
 }
 // ============ ANÁLISIS ============
 function stdev(a){if(a.length<2)return 0;const m=a.reduce((x,y)=>x+y,0)/a.length;return Math.sqrt(a.reduce((x,y)=>x+(y-m)*(y-m),0)/(a.length-1));}
@@ -990,7 +975,18 @@ function armarInforme(cids){
   let base=[], cidMain=cids[0]; cids.forEach(c=>{const m=st.hist[c]?.mensual||[]; if(m.length>base.length){base=m;cidMain=c;}});
   const rm=(st.rentmes&&st.rentmes[cidMain])||{}; let M=[],MLAB=[];
   const _MES=lang==='ca'?['Gen','Feb','Març','Abr','Maig','Juny','Jul','Ago','Set','Oct','Nov','Des']:['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
-  for(let i=0;i<12;i++){ const mm='2026-'+String(i+1).padStart(2,'0'); let v=null; if(rm[mm]!=null && Math.abs(rm[mm])<=0.15) v=rm[mm]; else if(i<base.length && base[i]!=null) v=base[i]; if(v!=null){M.push(v);MLAB.push(_MES[i]);} }
+  // Rentabilidad mensual en vivo: para los meses sin valor pregrabado, se calcula desde el maestro
+  // de VL replayando movimientos a fin de mes y descontando los flujos externos (aportaciones/disposiciones).
+  // Las compras y ventas (reembolsos) no son flujo: solo cambian la composición, no penalizan la rentabilidad.
+  const _patAt=(f)=>{const tit={};let cash=0;for(const m of st.movimientos){if(!cids.includes(m.cartera))continue;if(m.fecha&&m.fecha>f)continue;if(m.instrumento)tit[m.instrumento]=(tit[m.instrumento]||0)+(m.titulos_delta||0);cash+=(m.efectivo_delta||0);}let v=0;for(const [inst,t] of Object.entries(tit)){if(Math.abs(t)<1e-8)continue;const mv=st.vl[inst]||{};const ks=Object.keys(mv).filter(d=>d<=f).sort();if(ks.length)v+=t*mv[ks[ks.length-1]]/Libro.fxA(st,(st.instrumentos[inst]||{}).moneda,f);}return v+cash;};
+  const _flow=(ym)=>{let fl=0;for(const m of st.movimientos){if(!cids.includes(m.cartera))continue;const tp=(m.tipo||'').toLowerCase();if((tp.indexOf('aportaci')===0||tp.indexOf('disposici')===0)&&(m.fecha||'').slice(0,7)===ym)fl+=(m.efectivo_delta||0);}return fl;};
+  const _instCart=(()=>{const s=new Set();for(const m of st.movimientos){if(cids.includes(m.cartera)&&m.instrumento)s.add(m.instrumento);}return s;})();
+  const _hasVL=(ym)=>{for(const inst of _instCart){const mv=st.vl[inst]||{};for(const d in mv)if(d.slice(0,7)===ym)return true;}return false;};
+  for(let i=0;i<12;i++){ const mm='2026-'+String(i+1).padStart(2,'0'); let v=null;
+    if(rm[mm]!=null && Math.abs(rm[mm])<=0.15) v=rm[mm];
+    else if(i<base.length && base[i]!=null) v=base[i];
+    else if(_hasVL(mm)){ const fe='2026-'+String(i+1).padStart(2,'0')+'-31', fp='2026-'+String(i).padStart(2,'0')+'-31'; const p0=_patAt(fp), p1v=_patAt(fe); if(p0>1 && p1v>0){ const r=(p1v-p0-_flow(mm))/p0; if(Math.abs(r)<=0.5) v=r; } }
+    if(v!=null){M.push(v);MLAB.push(_MES[i]);} }
   const ops=cids.flatMap(c=>st.hist[c]?.operaciones||[]);
   const last=A[A.length-1]||{};
   const desdeIni=A.reduce((a,y)=>a*(1+(y.rent||0)),1)-1;
