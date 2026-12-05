@@ -979,7 +979,7 @@ function armarInforme(cids){
   // de VL replayando movimientos a fin de mes y descontando los flujos externos (aportaciones/disposiciones).
   // Las compras y ventas (reembolsos) no son flujo: solo cambian la composición, no penalizan la rentabilidad.
   const _patAt=(f)=>{const tit={};let cash=0;for(const m of st.movimientos){if(!cids.includes(m.cartera))continue;if(m.fecha&&m.fecha>f)continue;if(m.instrumento)tit[m.instrumento]=(tit[m.instrumento]||0)+(m.titulos_delta||0);cash+=(m.efectivo_delta||0);}let v=0;for(const [inst,t] of Object.entries(tit)){if(Math.abs(t)<1e-8)continue;const mv=st.vl[inst]||{};const ks=Object.keys(mv).filter(d=>d<=f).sort();if(ks.length)v+=t*mv[ks[ks.length-1]]/Libro.fxA(st,(st.instrumentos[inst]||{}).moneda,f);}return v+cash;};
-  const _flow=(ym)=>{let fl=0;for(const m of st.movimientos){if(!cids.includes(m.cartera))continue;const tp=(m.tipo||'').toLowerCase();if((tp.indexOf('aportaci')===0||tp.indexOf('disposici')===0)&&(m.fecha||'').slice(0,7)===ym)fl+=(m.efectivo_delta||0);}return fl;};
+  const _flow=(ym)=>{let fl=0;for(const m of st.movimientos){if(!cids.includes(m.cartera))continue;const tp=(m.tipo||'').toLowerCase();if((tp.indexOf('aportaci')===0||tp.indexOf('disposici')===0||tp.indexOf('retenci')===0)&&(m.fecha||'').slice(0,7)===ym)fl+=(m.efectivo_delta||0);}return fl;};
   const _instCart=(()=>{const s=new Set();for(const m of st.movimientos){if(cids.includes(m.cartera)&&m.instrumento)s.add(m.instrumento);}return s;})();
   const _hasVL=(ym)=>{for(const inst of _instCart){const mv=st.vl[inst]||{};for(const d in mv)if(d.slice(0,7)===ym)return true;}return false;};
   for(let i=0;i<12;i++){ const mm='2026-'+String(i+1).padStart(2,'0'); let v=null;
