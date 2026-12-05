@@ -983,17 +983,24 @@ function armarInforme(cids){
   const _instCart=(()=>{const s=new Set();for(const m of st.movimientos){if(cids.includes(m.cartera)&&m.instrumento)s.add(m.instrumento);}return s;})();
   const _hasVL=(ym)=>{for(const inst of _instCart){const mv=st.vl[inst]||{};for(const d in mv)if(d.slice(0,7)===ym)return true;}return false;};
   const _curM=cierreISO.slice(0,7);
-  for(let i=0;i<12;i++){ const mm='2026-'+String(i+1).padStart(2,'0'); if(mm>_curM) break; let v=null;
-    if(rm[mm]!=null && Math.abs(rm[mm])<=0.15) v=rm[mm];
-    else if(i<base.length && base[i]!=null) v=base[i];
-    else if(_hasVL(mm)){ const fe='2026-'+String(i+1).padStart(2,'0')+'-31', fp='2026-'+String(i).padStart(2,'0')+'-31'; const p0=_patAt(fp), p1v=_patAt(fe); if(p0>1 && p1v>0){ const r=(p1v-p0-_flow(mm))/p0; if(Math.abs(r)<=0.5) v=r; } }
-    if(v!=null){M.push(v);MLAB.push(_MES[i]);} }
+  const _curYear=+cierreISO.slice(0,4);
+  const _iniY=(A.find(y=>y.a===_curYear)||{}).ini||0;
+  // Trayectoria de valor del año en curso (TWR). Cada mes toma su retorno oficial (rentmes/base)
+  // si existe; si no, el retorno por VL (_patAt) cuando ya hay posiciones. El mes de alta/migración
+  // queda capturado como el salto entre el valor oficial proyectado y el primer valor por VL, de
+  // modo que la cadena cierra en el patrimonio real a la fecha y no pierde ningún mes por el camino.
+  let _Vp=_iniY;
+  for(let i=0;i<12;i++){ const mm='2026-'+String(i+1).padStart(2,'0'); if(mm>_curM) break;
+    const fe='2026-'+String(i+1).padStart(2,'0')+'-31'; let v=null,Vc=null;
+    if(rm[mm]!=null && Math.abs(rm[mm])<=0.15){ v=rm[mm]; Vc=_Vp*(1+v)+_flow(mm); }
+    else if(i<base.length && base[i]!=null){ v=base[i]; Vc=_Vp*(1+v)+_flow(mm); }
+    else { const Vl=_patAt(fe); if(_Vp>1 && Vl>1){ const r=(Vl-_Vp-_flow(mm))/_Vp; if(Math.abs(r)<=0.6){ v=r; Vc=Vl; } } }
+    if(v!=null){ M.push(v); MLAB.push(_MES[i]); _Vp=Vc; } }
   const ops=cids.flatMap(c=>st.hist[c]?.operaciones||[]);
   const last=A[A.length-1]||{};
   // El informe se emite a la fecha de cierre. La rentabilidad y el resultado del año en curso
   // se toman de la serie mensual en vivo (misma fuente y método TWR que la curva de evolución),
   // no del histórico anual pregrabado, que puede ir por detrás del último cierre cargado.
-  const _curYear=+cierreISO.slice(0,4);
   if(last.a===_curYear && M.length){
     const rentLive=M.reduce((a,v)=>a*(1+v),1)-1;
     let flowY=0; for(const m of st.movimientos){ if(!cids.includes(m.cartera))continue; const tp=(m.tipo||'').toLowerCase(); if((tp.indexOf('aportaci')===0||tp.indexOf('disposici')===0||tp.indexOf('retenci')===0)&&(m.fecha||'').slice(0,4)===String(_curYear)) flowY+=(m.efectivo_delta||0); }
