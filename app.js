@@ -991,7 +991,11 @@ function armarInforme(cids){
   let _apY=Math.abs(_curA.ap||0), _reY=Math.abs(_curA.re||0);
   // La aportación FUNDACIONAL (la que abre la cuenta ese año y equivale al capital inicial) no es un
   // flujo del año: ya está en 'ini'. Solo se suman aportaciones/retiradas distintas del capital inicial.
-  if(!_apY && !_reY){ for(const m of st.movimientos){ if(!cids.includes(m.cartera))continue; const tp=(m.tipo||'').toLowerCase(); if((m.fecha||'').slice(0,4)!==String(_curYear))continue; const ef=m.efectivo_delta||0; if(tp.indexOf('aportaci')===0&&ef>0&&Math.abs(ef-_iniY)>1)_apY+=ef; else if((tp.indexOf('disposici')===0||tp.indexOf('retenci')===0)&&ef<0)_reY+=-ef; } }
+  // El histórico anual (ap/re) cubre hasta donde llegó la hoja oficial (base.length meses). Los flujos
+  // POSTERIORES a ese corte viven solo en los movimientos, así que se suman a lo que diga el histórico
+  // (si el histórico no trae nada, se toman todos los movimientos). La aportación fundacional (=ini) se excluye.
+  const _hasHistFlow=(_apY>0||_reY>0), _histM=base.length;
+  for(const m of st.movimientos){ if(!cids.includes(m.cartera))continue; const f=m.fecha||''; if(f.slice(0,4)!==String(_curYear))continue; const mi=parseInt(f.slice(5,7),10)||0; if(_hasHistFlow && mi<=_histM)continue; const tp=(m.tipo||'').toLowerCase(); const ef=m.efectivo_delta||0; if(tp.indexOf('aportaci')===0&&ef>0&&Math.abs(ef-_iniY)>1)_apY+=ef; else if((tp.indexOf('disposici')===0||tp.indexOf('retenci')===0)&&ef<0)_reY+=-ef; }
   const _netFlowY=_apY-_reY;
   // Trayectoria de valor del año en curso (TWR). Cada mes toma su retorno oficial (rentmes/base) si
   // existe; si no, el retorno por VL. Los meses en vivo se anclan al patrimonio del MES ANTERIOR por
