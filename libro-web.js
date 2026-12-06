@@ -74,6 +74,19 @@ async function cargarMaestro(vault) {
   } catch (e) { return null; }
 }
 
+async function guardarMaestro(vault, estado) {
+  // Guarda la foto reconciliada (maestro.json) para que la próxima carga sea instantánea. Si falla,
+  // no es crítico: la aplicación sigue funcionando reconstruyendo desde los eventos.
+  try {
+    const dir = await subRegistros(vault);
+    const json = JSON.stringify(estado, (k, v) => v instanceof Set ? [...v] : v);
+    const fh = await dir.getFileHandle('maestro.json', { create: true });
+    const w = await fh.createWritable();
+    await w.write(json);
+    await w.close();
+  } catch (e) {}
+}
+
 async function anexar(vault, autor, tipo, payload) {
   const dir = await subRegistros(vault);
   const fh = await dir.getFileHandle(autor + '.jsonl', { create: true });
@@ -165,4 +178,4 @@ async function purgar(vault, deberiaEliminar) {
   }
 }
 
-window.Libro = { VERSION_EVENTO, elegirCarpeta, permiso, leerHandle, cargarEventos, cargarMaestro, anexar, reconstruir, patrimonio, fxA, purgar };
+window.Libro = { VERSION_EVENTO, elegirCarpeta, permiso, leerHandle, cargarEventos, cargarMaestro, guardarMaestro, anexar, reconstruir, patrimonio, fxA, purgar };
