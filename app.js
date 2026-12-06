@@ -1000,28 +1000,38 @@ function armarInforme(cids){
   // aportación fundacional, que equivale al capital inicial y ya está en 'ini').
   if(!_apY && !_reY){ for(const m of st.movimientos){ if(!cids.includes(m.cartera))continue; const tp=(m.tipo||'').toLowerCase(); if((m.fecha||'').slice(0,4)!==String(_curYear))continue; const ef=m.efectivo_delta||0; if(tp.indexOf('aportaci')===0&&ef>0&&Math.abs(ef-_iniY)>1)_apY+=ef; else if((tp.indexOf('disposici')===0||tp.indexOf('retenci')===0)&&ef<0)_reY+=-ef; } }
   const _netFlowY=_apY-_reY;
-  // Trayectoria de valor del año en curso (TWR). Cada mes toma su retorno oficial (rentmes/base) si
-  // existe; si no, el retorno por VL. Los meses en vivo se anclan al patrimonio del MES ANTERIOR por
-  // VL (misma escala), no al valor oficial proyectado. Solo el mes de alta —cuando aún no había
-  // posiciones el mes previo— se empalma con el valor oficial, descontando la aportación de ese mes:
-  // así el capital aportado se trata como flujo de entrada y nunca se cuela como rentabilidad.
+  // RENTABILIDAD LINEAL (el método de la casa): cada punto acumulado = (valor − inicial − flujos del
+  // año hasta ese mes) / inicial. No depende del momento de aportaciones/retiradas y es robusto.
+  // Valor de cartera por mes: patrimonio real por VL desde que hay posiciones; antes, el mensual oficial.
+  // El acumulado cierra EXACTAMENTE en resultado/inicial, y la parte previa a la migración se ancla al
+  // nivel real (su forma mensual se conserva, su nivel se reconcilia) para que no haya saltos ficticios.
   const _fe=i=>'2026-'+String(i+1).padStart(2,'0')+'-31';
-  let _Vp=_iniY, _prevLive=null, _bridged=false, _started=false;
+  const _cumFlow=(upTo)=>{ let fl=0; for(let j=0;j<=upTo;j++) fl+=_flow('2026-'+String(j+1).padStart(2,'0')); return fl; };
+  const _mesIdx=[]; const _cumVL=[]; const _cumBaseShape=[]; let _baseC=1, _firstVL=-1;
   for(let i=0;i<12;i++){ const mm='2026-'+String(i+1).padStart(2,'0'); if(mm>_curM) break;
-    const fe=_fe(i); let v=null;
-    if(rm[mm]!=null && Math.abs(rm[mm])<=0.15){ v=rm[mm]; _Vp=_Vp*(1+v)+_flow(mm); _prevLive=null; }
-    else if(i<base.length && base[i]!=null){ v=base[i]; _Vp=_Vp*(1+v)+_flow(mm); _prevLive=null; }
-    else { const Vl=_patAt(fe);
-      if(_prevLive!=null && _prevLive>1 && Vl>1){ v=(Vl-_prevLive-_flow(mm))/_prevLive; _prevLive=Vl; }
-      // Primer mes en vivo tras el histórico: se ancla al valor IMPLÍCITO del histórico (_Vp = inicial
-      // compuesto por el mensual oficial), no al patrimonio por VL del mes previo. Así el salto de escala
-      // entre la serie oficial y la valoración por VL (migración/alta) queda dentro de la cadena y la
-      // rentabilidad acumulada cierra exactamente en el patrimonio real. Se descuenta la aportación
-      // fundacional una sola vez.
-      else if(_Vp>1 && Vl>1){ v=(Vl-_Vp-(_bridged?0:_apY)-_flow(mm))/_Vp; _prevLive=Vl; _bridged=true; _Vp=Vl; }
-    }
-    if(v==null || !isFinite(v) || Math.abs(v)>0.4){ if(!_started) continue; break; }  // meses previos al alta se saltan; un hueco posterior detiene la cadena
-    _started=true; M.push(v); MLAB.push(_MES[i]); }
+    const Vl=_patAt(_fe(i));
+    if(Vl>1){ if(_firstVL<0)_firstVL=_mesIdx.length; _mesIdx.push(i); _cumVL.push((_iniY>1)?(Vl-_iniY-_cumFlow(i))/_iniY:0); _cumBaseShape.push(null); }
+    else if(rm[mm]!=null && Math.abs(rm[mm])<=0.15){ _baseC*=(1+rm[mm]); _mesIdx.push(i); _cumVL.push(null); _cumBaseShape.push(_baseC-1); }
+    else if(i<base.length && base[i]!=null){ _baseC*=(1+base[i]); _mesIdx.push(i); _cumVL.push(null); _cumBaseShape.push(_baseC-1); }
+    else { if(_mesIdx.length) break; }
+  }
+  // acumulado lineal final = resultado/inicial exacto
+  const _rentLineal=(_iniY>1)?((patTotal-_iniY-_netFlowY)/_iniY):0;
+  // reconciliar el tramo pre-VL (histórico) al nivel real: su forma se mantiene, su nivel se escala para
+  // que empalme con el primer punto por VL (o, si no hay VL, con la rentabilidad lineal final).
+  let _ancla=_rentLineal, _idxAncla=_cumBaseShape.length-1;
+  if(_firstVL>=0){ _ancla=_cumVL[_firstVL]; _idxAncla=_firstVL-1; }
+  const _shapeAncla=(_idxAncla>=0)?_cumBaseShape[_idxAncla]:null;
+  const _k=(_shapeAncla!=null&&Math.abs(_shapeAncla)>1e-6)?( _ancla/_shapeAncla ):null;
+  const _cum=[];
+  for(let j=0;j<_mesIdx.length;j++){
+    if(_cumVL[j]!=null){ _cum.push(_cumVL[j]); }
+    else { const sh=_cumBaseShape[j]; _cum.push( _k!=null ? sh*_k : (_idxAncla>=0? _ancla*((j+1)/(_idxAncla+1)) : sh) ); }
+  }
+  if(_cum.length) _cum[_cum.length-1]=_rentLineal;   // cierre exacto en resultado/inicial
+  // convertir el acumulado lineal en incrementos que, encadenados por linea(), reproducen la curva
+  let _prevC=0;
+  for(let j=0;j<_cum.length;j++){ const inc=(1+_cum[j])/(1+_prevC)-1; M.push(inc); MLAB.push(_MES[_mesIdx[j]]); _prevC=_cum[j]; }
   const ops=cids.flatMap(c=>st.hist[c]?.operaciones||[]);
   const last=A[A.length-1]||{};
   // El informe se emite a la fecha de cierre. Rentabilidad y resultado del año en curso salen de la
@@ -1030,10 +1040,9 @@ function armarInforme(cids){
     last.res=patTotal-(last.ini||0)-_netFlowY;
     last.fin=patTotal;
     last.ap=_apY; last.re=_reY;
-    // Sin flujos externos, la rentabilidad del año ES el resultado sobre el capital inicial: coincide
-    // con el TWR y liga de forma exacta con el resultado y el patrimonio (no puede volver a discrepar).
-    // Con aportaciones/retiradas, se usa el TWR encadenado de la serie mensual.
-    last.rent=(Math.abs(_netFlowY)<1 && (last.ini||0)>1) ? last.res/last.ini : (M.reduce((a,v)=>a*(1+v),1)-1);
+    // Rentabilidad LINEAL (método de la casa): resultado sobre capital inicial. Liga de forma exacta con
+    // el resultado y el patrimonio, y coincide con el final de la curva. Igual para todos, con o sin flujos.
+    last.rent=((last.ini||0)>1) ? last.res/last.ini : 0;
   }
   const desdeIni=A.reduce((a,y)=>a*(1+(y.rent||0)),1)-1;
   const apInicial=A.length?Math.abs(A[0].ini||0):0; const apPer=Math.abs(last.ap||0), rePer=Math.abs(last.re||0), apTot=apInicial+A.reduce((a,y)=>a+Math.abs(y.ap||0),0), reTot=A.reduce((a,y)=>a+Math.abs(y.re||0),0);
