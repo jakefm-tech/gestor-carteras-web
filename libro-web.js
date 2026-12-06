@@ -52,6 +52,28 @@ async function cargarEventos(vault) {
   return eventos;
 }
 
+async function cargarMaestro(vault) {
+  // Carga rápida desde la foto reconciliada (maestro.json) SOLO si está al día respecto a los
+  // eventos (su fecha de modificación ≥ la del .jsonl más reciente). Si no existe, está anticuada,
+  // o algo falla, devuelve null y el llamador reconstruye desde los eventos (camino garantizado).
+  try {
+    const dir = await subRegistros(vault);
+    let snapFile = null, maxEv = 0;
+    for await (const [name, handle] of dir.entries()) {
+      if (handle.kind !== 'file') continue;
+      if (name === 'maestro.json') snapFile = handle;
+      else if (name.endsWith('.jsonl')) { const f = await handle.getFile(); if (f.lastModified > maxEv) maxEv = f.lastModified; }
+    }
+    if (!snapFile) return null;
+    const sf = await snapFile.getFile();
+    if (sf.lastModified < maxEv) return null;   // foto anticuada respecto a los eventos → reconstruir
+    const st = JSON.parse(await sf.text());
+    if (!st || !st.carteras || !st.instrumentos) return null;
+    if (st.titulares) for (const k in st.titulares) st.titulares[k] = new Set(st.titulares[k]);
+    return st;
+  } catch (e) { return null; }
+}
+
 async function anexar(vault, autor, tipo, payload) {
   const dir = await subRegistros(vault);
   const fh = await dir.getFileHandle(autor + '.jsonl', { create: true });
@@ -143,4 +165,4 @@ async function purgar(vault, deberiaEliminar) {
   }
 }
 
-window.Libro = { VERSION_EVENTO, elegirCarpeta, permiso, leerHandle, cargarEventos, anexar, reconstruir, patrimonio, fxA, purgar };
+window.Libro = { VERSION_EVENTO, elegirCarpeta, permiso, leerHandle, cargarEventos, cargarMaestro, anexar, reconstruir, patrimonio, fxA, purgar };

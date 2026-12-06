@@ -53,7 +53,13 @@ function entrar(){
   pintarTabs(); recargarYrender(); window.addEventListener('focus',()=>{ const el=document.activeElement; if(el&&/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) return; if(TAB==='clientes'||TAB==='actualizar'||TAB==='simulador'||TAB==='propuestas') return; recargarYrender(); });
 }
 function pintarTabs(){ document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.t===TAB)); }
-async function recargarYrender(){ try{ ESTADO=Libro.reconstruir(await Libro.cargarEventos(VAULT)); }catch(e){ ESTADO=Libro.reconstruir([]); } render(); }
+async function recargarYrender(){
+  // Motor en dos capas: se intenta la foto reconciliada (maestro.json, carga instantánea); si no está
+  // al día o no existe, se reconstruye desde los eventos. El estado es idéntico por cualquiera de las dos vías.
+  try{ ESTADO = (Libro.cargarMaestro && await Libro.cargarMaestro(VAULT)) || Libro.reconstruir(await Libro.cargarEventos(VAULT)); }
+  catch(e){ try{ ESTADO=Libro.reconstruir(await Libro.cargarEventos(VAULT)); }catch(_){ ESTADO=Libro.reconstruir([]); } }
+  render();
+}
 function render(){ ({panel:renderPanel,analisis:renderAnalisis,clientes:renderClientes,valores:renderValores,liquidativos:renderLiquidativos,informes:renderInformes,propuestas:renderPropuestas,simulador:renderSimulador}[TAB]||renderPanel)(); }
 
 // ---- helpers ----
