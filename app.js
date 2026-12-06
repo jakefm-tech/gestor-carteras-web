@@ -1006,30 +1006,33 @@ function armarInforme(cids){
   // El acumulado cierra EXACTAMENTE en resultado/inicial, y la parte previa a la migración se ancla al
   // nivel real (su forma mensual se conserva, su nivel se reconcilia) para que no haya saltos ficticios.
   const _fe=i=>'2026-'+String(i+1).padStart(2,'0')+'-31';
-  const _cumFlow=(upTo)=>{ let fl=0; for(let j=0;j<=upTo;j++) fl+=_flow('2026-'+String(j+1).padStart(2,'0')); return fl; };
-  const _mesIdx=[]; const _cumVL=[]; const _cumBaseShape=[]; let _baseC=1, _firstVL=-1;
+  const _posThresh=Math.max(1, 0.3*_iniY);   // "hay posiciones" si el patrimonio por VL supera este umbral
+  // FORMA de la curva: retorno mensual. Meses sin posiciones → mensual oficial (base/rentmes). Meses con
+  // posiciones → retorno por VL del mes, descontando el flujo del mes (una retirada no es un retorno).
+  // El mes de migración (primero con posiciones tras el histórico) se pone a 0: el salto de escala entre
+  // la serie oficial y la valoración por VL no es un retorno real.
+  const _mesIdx=[]; const _ret=[]; let _prevVL=null, _entroVL=false;
   for(let i=0;i<12;i++){ const mm='2026-'+String(i+1).padStart(2,'0'); if(mm>_curM) break;
-    const Vl=_patAt(_fe(i));
-    if(Vl>1){ if(_firstVL<0)_firstVL=_mesIdx.length; _mesIdx.push(i); _cumVL.push((_iniY>1)?(Vl-_iniY-_cumFlow(i))/_iniY:0); _cumBaseShape.push(null); }
-    else if(rm[mm]!=null && Math.abs(rm[mm])<=0.15){ _baseC*=(1+rm[mm]); _mesIdx.push(i); _cumVL.push(null); _cumBaseShape.push(_baseC-1); }
-    else if(i<base.length && base[i]!=null){ _baseC*=(1+base[i]); _mesIdx.push(i); _cumVL.push(null); _cumBaseShape.push(_baseC-1); }
-    else { if(_mesIdx.length) break; }
+    const Vl=_patAt(_fe(i)); let r=null;
+    if(Vl>_posThresh){
+      if(_prevVL!=null && _prevVL>1){ r=(Vl-_prevVL-_flow(mm))/_prevVL; }
+      else { r=_entroVL?0:0; }   // primer mes con posiciones: sin retorno (empalme migración)
+      _prevVL=Vl; _entroVL=true;
+    } else if(rm[mm]!=null && Math.abs(rm[mm])<=0.15){ r=rm[mm]; _prevVL=null; }
+    else if(i<base.length && base[i]!=null){ r=base[i]; _prevVL=null; }
+    else { if(_mesIdx.length) break; else continue; }
+    if(r==null||!isFinite(r)) r=0;
+    _mesIdx.push(i); _ret.push(r);
   }
-  // acumulado lineal final = resultado/inicial exacto
+  // NIVEL: la rentabilidad del año es lineal (resultado/inicial). La forma anterior se escala para cerrar
+  // exactamente ahí, conservando los altibajos mensuales.
   const _rentLineal=(_iniY>1)?((patTotal-_iniY-_netFlowY)/_iniY):0;
-  // reconciliar el tramo pre-VL (histórico) al nivel real: su forma se mantiene, su nivel se escala para
-  // que empalme con el primer punto por VL (o, si no hay VL, con la rentabilidad lineal final).
-  let _ancla=_rentLineal, _idxAncla=_cumBaseShape.length-1;
-  if(_firstVL>=0){ _ancla=_cumVL[_firstVL]; _idxAncla=_firstVL-1; }
-  const _shapeAncla=(_idxAncla>=0)?_cumBaseShape[_idxAncla]:null;
-  const _k=(_shapeAncla!=null&&Math.abs(_shapeAncla)>1e-6)?( _ancla/_shapeAncla ):null;
-  const _cum=[];
-  for(let j=0;j<_mesIdx.length;j++){
-    if(_cumVL[j]!=null){ _cum.push(_cumVL[j]); }
-    else { const sh=_cumBaseShape[j]; _cum.push( _k!=null ? sh*_k : (_idxAncla>=0? _ancla*((j+1)/(_idxAncla+1)) : sh) ); }
-  }
+  let _rawC=1; for(const r of _ret) _rawC*=(1+r); const _rawCum=_rawC-1;
+  const _esc=(Math.abs(_rawCum)>1e-6)?( _rentLineal/_rawCum ):1;
+  const _cum=[]; let _acc=1;
+  for(let j=0;j<_ret.length;j++){ _acc*=(1+_ret[j]); _cum.push((_acc-1)*_esc); }
   if(_cum.length) _cum[_cum.length-1]=_rentLineal;   // cierre exacto en resultado/inicial
-  // convertir el acumulado lineal en incrementos que, encadenados por linea(), reproducen la curva
+  // convertir el acumulado en incrementos que, encadenados por linea(), reproducen la curva
   let _prevC=0;
   for(let j=0;j<_cum.length;j++){ const inc=(1+_cum[j])/(1+_prevC)-1; M.push(inc); MLAB.push(_MES[_mesIdx[j]]); _prevC=_cum[j]; }
   const ops=cids.flatMap(c=>st.hist[c]?.operaciones||[]);
