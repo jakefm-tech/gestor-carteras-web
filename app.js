@@ -1007,10 +1007,12 @@ function armarInforme(cids){
     else if(i<base.length && base[i]!=null){ v=base[i]; _Vp=_Vp*(1+v)+_flow(mm); _prevLive=null; }
     else { const Vl=_patAt(fe);
       if(_prevLive!=null && _prevLive>1 && Vl>1){ v=(Vl-_prevLive-_flow(mm))/_prevLive; _prevLive=Vl; }
-      else { const anchorPrev=i>0?_patAt(_fe(i-1)):0;
-        if(anchorPrev>1 && Vl>1){ v=(Vl-anchorPrev-_flow(mm))/anchorPrev; _prevLive=Vl; }
-        else if(_Vp>1 && Vl>1 && !_bridged){ v=(Vl-_Vp-_apY)/_Vp; _prevLive=Vl; _bridged=true; _Vp=Vl; }
-      }
+      // Primer mes en vivo tras el histórico: se ancla al valor IMPLÍCITO del histórico (_Vp = inicial
+      // compuesto por el mensual oficial), no al patrimonio por VL del mes previo. Así el salto de escala
+      // entre la serie oficial y la valoración por VL (migración/alta) queda dentro de la cadena y la
+      // rentabilidad acumulada cierra exactamente en el patrimonio real. Se descuenta la aportación
+      // fundacional una sola vez.
+      else if(_Vp>1 && Vl>1){ v=(Vl-_Vp-(_bridged?0:_apY)-_flow(mm))/_Vp; _prevLive=Vl; _bridged=true; _Vp=Vl; }
     }
     if(v==null || !isFinite(v) || Math.abs(v)>0.4){ if(!_started) continue; break; }  // meses previos al alta se saltan; un hueco posterior detiene la cadena
     _started=true; M.push(v); MLAB.push(_MES[i]); }
